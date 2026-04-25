@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>BoteSmart — Pachuca</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --green: #1DB87A;
+  --green-light: #E6F9F0;
+  --amber: #F59E0B;
+  --amber-light: #FEF3C7;
+  --red: #EF4444;
+  --red-light: #FEE2E2;
+  --bg: #F5F6FA;
+  --card: #FFFFFF;
+  --text: #111827;
+  --text2: #6B7280;
+  --text3: #9CA3AF;
+  --border: #E5E7EB;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+* { box-sizing: border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; background:#111827; }
+body { font-family:'DM Sans',sans-serif; color:var(--text); overscroll-behavior:none; }
+
+/* ── PHONE FRAME ── */
+#phone {
+  max-width: 390px;
+  margin: 0 auto;
+  height: 100dvh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── STATUS BAR ── */
+.status-bar {
+  background: #0F172A;
+  color: #fff;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  padding: 8px 20px 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* ── VIEWS ── */
+.view { flex:1; display:none; flex-direction:column; overflow:hidden; }
+.view.active { display:flex; }
+
+/* ── HEADER ── */
+.app-header {
+  background: #0F172A;
+  color: #fff;
+  padding: 16px 20px 18px;
+  flex-shrink: 0;
+}
+.app-header .logo {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--green);
+  margin-bottom: 4px;
+}
+.app-header h1 { font-size: 22px; font-weight: 600; }
+.app-header p { font-size: 13px; color: rgba(255,255,255,0.5); margin-top: 2px; }
+
+/* ── STATS STRIP ── */
+.stats-strip {
+  background: #0F172A;
+  padding: 0 20px 16px;
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 8px;
+  flex-shrink: 0;
+}
+.stat-pill {
+  background: rgba(255,255,255,0.06);
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: center;
+}
+.stat-pill .n { font-size: 20px; font-weight: 600; color:#fff; }
+.stat-pill .l { font-size: 10px; color: rgba(255,255,255,0.45); margin-top:1px; }
+
+/* ── MAP SCROLL ── */
+.map-scroll { flex:1; overflow-y:auto; padding:16px; }
+
+/* ── BIN CARD ── */
+.bin-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+  border: 1.5px solid transparent;
+}
+.bin-card:active { transform: scale(0.98); box-shadow: var(--shadow-lg); }
+.bin-card.alert { border-color: var(--red); }
+.bin-card.warn  { border-color: var(--amber); }
+
+.bin-avatar {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  display: flex; align-items:center; justify-content:center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.bin-info { flex: 1; min-width: 0; }
+.bin-name { font-size: 15px; font-weight: 600; color: var(--text); }
+.bin-loc  { font-size: 12px; color: var(--text2); margin-top: 2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bin-bar-wrap { margin-top: 8px; background: var(--border); border-radius: 6px; height: 6px; overflow:hidden; }
+.bin-bar      { height: 100%; border-radius: 6px; transition: width .6s; }
+.bin-pct      { font-size: 11px; font-weight: 600; margin-top: 4px; }
+
+.status-badge {
+  font-size: 10px; font-weight: 600;
+  padding: 3px 8px; border-radius: 20px;
+  letter-spacing: .3px;
+  flex-shrink: 0;
+}
+.badge-ok   { background: var(--green-light); color: #065F46; }
+.badge-warn { background: var(--amber-light); color: #92400E; }
+.badge-full { background: var(--red-light);   color: #991B1B; }
+
+/* ── DETAIL VIEW ── */
+.detail-header {
+  background: #0F172A;
+  padding: 14px 20px 20px;
+  flex-shrink: 0;
+}
+.back-row { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.back-btn {
+  background: rgba(255,255,255,0.1);
+  border: none; color:#fff;
+  border-radius: 8px; padding: 6px 12px;
+  font-size: 13px; font-family:'DM Sans',sans-serif;
+  cursor: pointer;
+}
+.detail-top { display:flex; align-items:center; gap:14px; }
+.detail-icon {
+  width: 60px; height:60px; border-radius:16px;
+  display:flex; align-items:center; justify-content:center;
+  font-size: 28px; flex-shrink:0;
+}
+.detail-names h2 { font-size: 20px; font-weight:600; color:#fff; }
+.detail-names p  { font-size: 13px; color:rgba(255,255,255,0.5); margin-top:3px; }
+
+.detail-scroll { flex:1; overflow-y:auto; padding:16px; }
+
+/* ── FILL CARD ── */
+.fill-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+.fill-card-header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom: 12px; }
+.fill-card-header span:first-child { font-size:13px; font-weight:500; color:var(--text2); }
+.fill-pct-big { font-size: 28px; font-weight:600; font-family:'DM Mono',monospace; }
+.fill-track-big { background: var(--border); border-radius:10px; height:18px; overflow:hidden; margin-bottom:8px; }
+.fill-bar-big   { height:100%; border-radius:10px; transition: width .7s cubic-bezier(.4,0,.2,1), background .4s; display:flex; align-items:center; padding-left:8px; }
+.fill-sublabel  { font-size:11px; color:var(--text3); }
+
+/* ── INFO GRID ── */
+.info-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+.info-cell {
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+}
+.info-cell .lbl { font-size:11px; color:var(--text3); margin-bottom:3px; }
+.info-cell .val { font-size:14px; font-weight:600; color:var(--text); }
+
+/* ── REGISTER CARD ── */
+.register-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+.register-card h3 { font-size:14px; font-weight:600; margin-bottom:12px; }
+.waste-types { display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-bottom:14px; }
+.waste-btn {
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 6px;
+  text-align:center;
+  cursor:pointer;
+  transition: all .15s;
+  font-family:'DM Sans',sans-serif;
+}
+.waste-btn .wico { font-size:20px; display:block; margin-bottom:4px; }
+.waste-btn .wlbl { font-size:10px; font-weight:500; color:var(--text2); }
+.waste-btn.selected { border-color: var(--green); background: var(--green-light); }
+.waste-btn.selected .wlbl { color: #065F46; }
+
+.reg-submit {
+  width:100%; padding: 14px;
+  background: var(--green);
+  color:#fff; border:none;
+  border-radius: var(--radius-sm);
+  font-size: 15px; font-weight:600;
+  font-family:'DM Sans',sans-serif;
+  cursor:pointer;
+  transition: opacity .15s, transform .1s;
+  letter-spacing:.3px;
+}
+.reg-submit:active { transform:scale(0.98); opacity:.9; }
+.reg-submit:disabled { background: var(--border); color: var(--text3); cursor:not-allowed; }
+
+/* ── RESET BUTTON ── */
+.reset-btn {
+  width:100%; padding: 12px;
+  background: transparent;
+  color: var(--red);
+  border: 1.5px solid var(--red);
+  border-radius: var(--radius-sm);
+  font-size: 14px; font-weight:500;
+  font-family:'DM Sans',sans-serif;
+  cursor:pointer;
+  transition: all .15s;
+  margin-top: 8px;
+  display:flex; align-items:center; justify-content:center; gap:6px;
+}
+.reset-btn:active { background: var(--red-light); }
+
+/* ── LOG CARD ── */
+.log-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+.log-card h3 { font-size:14px; font-weight:600; margin-bottom:10px; }
+.log-item {
+  display:flex; justify-content:space-between; align-items:center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size:13px;
+}
+.log-item:last-child { border-bottom:none; }
+.log-item .li-type { color:var(--text); font-weight:500; display:flex; align-items:center; gap:6px; }
+.log-item .li-time { font-size:11px; color:var(--text3); font-family:'DM Mono',monospace; }
+.log-empty { font-size:13px; color:var(--text3); text-align:center; padding:12px 0; }
+
+/* ── QR VIEW ── */
+.qr-header {
+  background: #0F172A;
+  padding: 14px 20px 20px;
+  flex-shrink:0;
+}
+.qr-scroll { flex:1; overflow-y:auto; padding:16px; }
+.qr-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  margin-bottom:12px;
+  text-align:center;
+}
+.qr-card h3 { font-size:16px; font-weight:600; margin-bottom:4px; }
+.qr-card p  { font-size:12px; color:var(--text2); margin-bottom:14px; }
+.qr-box { display:inline-block; padding:12px; background:#fff; border-radius:12px; border:1px solid var(--border); margin-bottom:10px; }
+.qr-url { font-size:10px; color:var(--text3); font-family:'DM Mono',monospace; word-break:break-all; }
+.scan-sim-btn {
+  display:block; width:100%; margin-top:14px;
+  padding:12px; background:#0F172A; color:#fff;
+  border:none; border-radius:var(--radius-sm);
+  font-size:14px; font-weight:600;
+  font-family:'DM Sans',sans-serif;
+  cursor:pointer;
+  transition: opacity .15s;
+}
+.scan-sim-btn:active { opacity:.8; }
+
+/* ── NAV BAR ── */
+.nav-bar {
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  display:grid; grid-template-columns:repeat(3,1fr);
+  flex-shrink: 0;
+  padding-bottom: env(safe-area-inset-bottom, 8px);
+}
+.nav-item {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding: 10px 8px;
+  cursor:pointer;
+  color:var(--text3);
+  font-size:10px; font-weight:500;
+  gap:3px;
+  transition: color .15s;
+  border:none; background:none; font-family:'DM Sans',sans-serif;
+}
+.nav-item.active { color: var(--green); }
+.nav-item svg { width:22px; height:22px; }
+
+/* ── TOAST ── */
+.toast {
+  position:absolute; bottom:80px; left:50%; transform:translateX(-50%) translateY(20px);
+  background:#111827; color:#fff;
+  padding: 10px 20px; border-radius:30px;
+  font-size:13px; font-weight:500;
+  white-space:nowrap;
+  opacity:0; transition: opacity .3s, transform .3s;
+  pointer-events:none; z-index:999;
+  box-shadow: var(--shadow-lg);
+}
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ── QR VIEW ADMIN ── */
+.qr-admin-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow:hidden;
+  margin-bottom:10px;
+}
+.qr-admin-top {
+  display:flex; align-items:center; gap:12px;
+  padding:14px 16px;
+  border-bottom:1px solid var(--border);
+  cursor:pointer;
+}
+.qr-admin-body { padding:16px; display:none; text-align:center; }
+.qr-admin-body.open { display:block; }
+</style>
+</head>
+<body>
+<div id="phone">
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <span id="clock">09:41</span>
+    <span>BoteSmart</span>
+    <span>📶 🔋</span>
+  </div>
+
+  <!-- ═══════════════════════════════ VISTA: MAPA / LISTA ═══════════════════════════════ -->
+  <div class="view active" id="view-home">
+    <div class="app-header">
+      <div class="logo">BoteSmart · Pachuca</div>
+      <h1>Botes inteligentes</h1>
+      <p>Hidalgo, México — en tiempo real</p>
+    </div>
+    <div class="stats-strip">
+      <div class="stat-pill"><div class="n" id="st-total">8</div><div class="l">Total botes</div></div>
+      <div class="stat-pill"><div class="n" id="st-ok">—</div><div class="l">Operativos</div></div>
+      <div class="stat-pill"><div class="n" id="st-full">—</div><div class="l">Casi llenos</div></div>
+    </div>
+    <div class="map-scroll" id="bin-list"></div>
+  </div>
+
+  <!-- ═══════════════════════════════ VISTA: DETALLE BOTE ═══════════════════════════════ -->
+  <div class="view" id="view-detail">
+    <div class="detail-header">
+      <div class="back-row">
+        <button class="back-btn" onclick="goHome()">← Regresar</button>
+        <span id="d-badge" class="status-badge badge-ok">Operativo</span>
+      </div>
+      <div class="detail-top">
+        <div class="detail-icon" id="d-icon"></div>
+        <div class="detail-names">
+          <h2 id="d-name">Bote #1</h2>
+          <p id="d-loc">Ubicación</p>
+        </div>
+      </div>
+    </div>
+    <div class="detail-scroll">
+      <!-- Barra llenado -->
+      <div class="fill-card">
+        <div class="fill-card-header">
+          <span>Nivel de llenado</span>
+          <span class="fill-pct-big" id="d-pct">0%</span>
+        </div>
+        <div class="fill-track-big">
+          <div class="fill-bar-big" id="d-bar" style="width:0%"></div>
+        </div>
+        <div class="fill-sublabel" id="d-kg">0 kg depositados</div>
+      </div>
+
+      <!-- Info rápida -->
+      <div class="info-grid">
+        <div class="info-cell"><div class="lbl">Tipo</div><div class="val" id="d-type">—</div></div>
+        <div class="info-cell"><div class="lbl">Capacidad</div><div class="val" id="d-cap">—</div></div>
+        <div class="info-cell"><div class="lbl">Último registro</div><div class="val" id="d-last">—</div></div>
+        <div class="info-cell"><div class="lbl">Total registros</div><div class="val" id="d-count">0</div></div>
+      </div>
+
+      <!-- Registrar basura -->
+      <div class="register-card">
+        <h3>Registrar depósito</h3>
+        <div class="waste-types" id="waste-types"></div>
+        <button class="reg-submit" id="reg-btn" onclick="registerWaste()">Registrar basura</button>
+        <button class="reset-btn" onclick="resetBin()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Reiniciar llenado del bote
+        </button>
+      </div>
+
+      <!-- Historial -->
+      <div class="log-card">
+        <h3>Historial de depósitos</h3>
+        <div id="d-log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════ VISTA: QR CODES ═══════════════════════════════ -->
+  <div class="view" id="view-qr">
+    <div class="qr-header">
+      <div class="logo" style="color:var(--green);font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:500;margin-bottom:4px;">BoteSmart · Pachuca</div>
+      <h1 style="font-size:22px;font-weight:600;color:#fff;">Códigos QR</h1>
+      <p style="font-size:13px;color:rgba(255,255,255,0.5);margin-top:2px;">Escanea para abrir el bote</p>
+    </div>
+    <div class="qr-scroll" id="qr-list"></div>
+  </div>
+
+  <!-- NAV BAR -->
+  <nav class="nav-bar">
+    <button class="nav-item active" id="nav-home" onclick="showView('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Inicio
+    </button>
+    <button class="nav-item" id="nav-qr" onclick="showView('qr')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><rect x="18" y="14" width="3" height="3"/><rect x="14" y="18" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/></svg>
+      Códigos QR
+    </button>
+    <button class="nav-item" id="nav-stats" onclick="showView('stats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Estadísticas
+    </button>
+  </nav>
+
+  <!-- ═══════════════════════════════ VISTA: ESTADÍSTICAS ═══════════════════════════════ -->
+  <div class="view" id="view-stats" style="overflow-y:auto;">
+    <div class="app-header" style="flex-shrink:0;">
+      <div class="logo">BoteSmart · Pachuca</div>
+      <h1>Estadísticas</h1>
+      <p>Resumen general de la red</p>
+    </div>
+    <div style="padding:16px;flex:1;overflow-y:auto;" id="stats-body"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ─────────────────── DATOS ─────────────────── */
+const WASTE_TYPES = [
+  { id:'general',  label:'General',  icon:'🗑️' },
+  { id:'organico', label:'Orgánico', icon:'🌿' },
+  { id:'plastico', label:'Plástico', icon:'♻️' },
+  { id:'papel',    label:'Papel',    icon:'📄' },
+  { id:'vidrio',   label:'Vidrio',   icon:'🫙' },
+  { id:'metal',    label:'Metal',    icon:'🔩' },
+];
+
+const BINS = [
+  { id:1, name:'Bote #1', location:'Plaza de la Independencia', type:'General',   cap:100, fill:15 },
+  { id:2, name:'Bote #2', location:'Mercado Juárez',            type:'Reciclaje', cap:80,  fill:72 },
+  { id:3, name:'Bote #3', location:'Col. Centro — Av. Matamoros', type:'General', cap:120, fill:45 },
+  { id:4, name:'Bote #4', location:'Av. Juárez / Allende',      type:'Orgánico', cap:60,  fill:90 },
+  { id:5, name:'Bote #5', location:'Col. Doctores — Parque',    type:'General',  cap:100, fill:30 },
+  { id:6, name:'Bote #6', location:'Col. Hidalgo — Blvd.',      type:'Reciclaje',cap:80,  fill:60 },
+  { id:7, name:'Bote #7', location:'Blvd. Everardo (Poniente)', type:'General',  cap:100, fill:85 },
+  { id:8, name:'Bote #8', location:'Blvd. Everardo (Oriente)',  type:'Orgánico', cap:60,  fill:20 },
+];
+
+const logs = {};
+BINS.forEach(b => logs[b.id] = []);
+
+let currentBinId = null;
+let selectedWaste = 'general';
+
+/* ─────────────────── HELPERS ─────────────────── */
+function fillColor(pct) {
+  if (pct >= 85) return '#EF4444';
+  if (pct >= 60) return '#F59E0B';
+  return '#1DB87A';
+}
+function fillBg(pct) {
+  if (pct >= 85) return '#FEE2E2';
+  if (pct >= 60) return '#FEF3C7';
+  return '#E6F9F0';
+}
+function typeIcon(type) {
+  if (type === 'Reciclaje') return '♻️';
+  if (type === 'Orgánico')  return '🌿';
+  return '🗑️';
+}
+function now() {
+  const d = new Date();
+  return d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) + ' · ' +
+         d.toLocaleDateString('es-MX',{day:'2-digit',month:'short'});
+}
+function getBin(id) { return BINS.find(b=>b.id===id); }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+/* ─────────────────── NAV ─────────────────── */
+let currentView = 'home';
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('nav-'+v).classList.add('active');
+  currentView = v;
+  if (v === 'qr') renderQRs();
+  if (v === 'stats') renderStats();
+}
+
+/* ─────────────────── RENDER LISTA ─────────────────── */
+function renderList() {
+  const list = document.getElementById('bin-list');
+  let ok=0, full=0;
+  list.innerHTML = BINS.map(b => {
+    const pct = b.fill;
+    const col = fillColor(pct);
+    const bg  = fillBg(pct);
+    let badge, bcls;
+    if (pct >= 85) { badge='Casi lleno'; bcls='badge-full'; full++; }
+    else if (pct >= 60) { badge='Moderado'; bcls='badge-warn'; ok++; }
+    else { badge='OK'; bcls='badge-ok'; ok++; }
+    return `
+    <div class="bin-card ${pct>=85?'alert':pct>=60?'warn':''}" onclick="openBin(${b.id})">
+      <div class="bin-avatar" style="background:${bg};">${typeIcon(b.type)}</div>
+      <div class="bin-info">
+        <div class="bin-name">${b.name}</div>
+        <div class="bin-loc">${b.location}</div>
+        <div class="bin-bar-wrap"><div class="bin-bar" style="width:${pct}%;background:${col};"></div></div>
+        <div class="bin-pct" style="color:${col};">${pct}% — ${b.type}</div>
+      </div>
+      <span class="status-badge ${bcls}">${badge}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('st-ok').textContent = ok;
+  document.getElementById('st-full').textContent = full;
+}
+
+/* ─────────────────── OPEN BIN ─────────────────── */
+function openBin(id) {
+  currentBinId = id;
+  const b = getBin(id);
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-detail').classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  refreshDetail();
+}
+
+function refreshDetail() {
+  const b = getBin(currentBinId);
+  const pct = b.fill;
+  const col = fillColor(pct);
+  const bg  = fillBg(pct);
+
+  document.getElementById('d-name').textContent = b.name;
+  document.getElementById('d-loc').textContent  = b.location;
+  document.getElementById('d-type').textContent = b.type;
+  document.getElementById('d-cap').textContent  = b.cap + ' kg';
+  document.getElementById('d-count').textContent = logs[b.id].length;
+
+  const lastLog = logs[b.id];
+  document.getElementById('d-last').textContent = lastLog.length ? lastLog[lastLog.length-1].time.split(' · ')[0] : 'Nunca';
+
+  // icon
+  const iconEl = document.getElementById('d-icon');
+  iconEl.textContent = typeIcon(b.type);
+  iconEl.style.background = bg;
+
+  // badge
+  const badge = document.getElementById('d-badge');
+  if (pct >= 100) { badge.textContent='Lleno'; badge.className='status-badge badge-full'; }
+  else if (pct >= 85) { badge.textContent='Casi lleno'; badge.className='status-badge badge-full'; }
+  else if (pct >= 60) { badge.textContent='Moderado'; badge.className='status-badge badge-warn'; }
+  else { badge.textContent='Operativo'; badge.className='status-badge badge-ok'; }
+
+  // fill bar
+  document.getElementById('d-pct').textContent = pct + '%';
+  document.getElementById('d-pct').style.color = col;
+  const bar = document.getElementById('d-bar');
+  bar.style.width = Math.min(pct,100) + '%';
+  bar.style.background = col;
+  const kg = Math.round(b.cap * pct / 100);
+  document.getElementById('d-kg').textContent = kg + ' kg depositados de ' + b.cap + ' kg capacidad';
+
+  // waste type buttons
+  const wt = document.getElementById('waste-types');
+  wt.innerHTML = WASTE_TYPES.map(w =>
+    `<div class="waste-btn ${selectedWaste===w.id?'selected':''}" onclick="selectWaste('${w.id}')">
+      <span class="wico">${w.icon}</span>
+      <span class="wlbl">${w.label}</span>
+    </div>`
+  ).join('');
+
+  // reg button
+  document.getElementById('reg-btn').disabled = (pct >= 100);
+
+  // log
+  renderDetailLog();
+}
+
+function renderDetailLog() {
+  const b = getBin(currentBinId);
+  const el = document.getElementById('d-log');
+  const entries = [...logs[b.id]].reverse();
+  if (!entries.length) {
+    el.innerHTML = '<div class="log-empty">Sin registros aún</div>';
+    return;
+  }
+  el.innerHTML = entries.slice(0,20).map(e =>
+    `<div class="log-item">
+      <span class="li-type">${WASTE_TYPES.find(w=>w.id===e.wtype)?.icon||'🗑️'} ${e.type}</span>
+      <span class="li-time">${e.time}</span>
+    </div>`
+  ).join('');
+}
+
+/* ─────────────────── ACCIONES ─────────────────── */
+function goHome() {
+  currentBinId = null;
+  showView('home');
+  renderList();
+}
+
+function selectWaste(id) {
+  selectedWaste = id;
+  const wt = document.getElementById('waste-types');
+  wt.querySelectorAll('.waste-btn').forEach(btn => btn.classList.remove('selected'));
+  wt.querySelectorAll('.waste-btn').forEach((btn,i) => {
+    if (WASTE_TYPES[i].id === id) btn.classList.add('selected');
+  });
+}
+
+function registerWaste() {
+  const b = getBin(currentBinId);
+  if (!b || b.fill >= 100) return;
+  const w = WASTE_TYPES.find(x=>x.id===selectedWaste);
+  const increment = Math.round(5 + Math.random()*9);
+  b.fill = Math.min(b.fill + increment, 100);
+  logs[b.id].push({ type: w.label, wtype: w.id, time: now() });
+  refreshDetail();
+  renderList();
+  showToast(`✅ Registrado: ${w.icon} ${w.label} (+${increment} kg)`);
+}
+
+function resetBin() {
+  const b = getBin(currentBinId);
+  if (!b) return;
+  b.fill = 0;
+  logs[b.id] = [];
+  refreshDetail();
+  renderList();
+  showToast(`🔄 Bote reiniciado — nivel 0%`);
+}
+
+/* ─────────────────── QR CODES ─────────────────── */
+let qrRendered = false;
+function renderQRs() {
+  if (qrRendered) return;
+  qrRendered = true;
+  const list = document.getElementById('qr-list');
+  list.innerHTML = '';
+  BINS.forEach(b => {
+    // Simulated URL — in production this would be your real domain
+    const url = window.location.href.split('?')[0] + '?bote=' + b.id;
+    const card = document.createElement('div');
+    card.className = 'qr-admin-card';
+    card.innerHTML = `
+      <div class="qr-admin-top" onclick="toggleQR(${b.id})">
+        <div style="width:40px;height:40px;border-radius:10px;background:${fillBg(b.fill)};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">${typeIcon(b.type)}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:14px;font-weight:600;">${b.name}</div>
+          <div style="font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${b.location}</div>
+        </div>
+        <span style="font-size:18px;color:var(--text3);" id="qr-chevron-${b.id}">›</span>
+      </div>
+      <div class="qr-admin-body" id="qr-body-${b.id}">
+        <div class="qr-box" id="qr-canvas-${b.id}"></div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text2);font-weight:500;">${b.name} — ${b.location}</div>
+        <div class="qr-url" style="margin-top:4px;">?bote=${b.id}</div>
+        <button class="scan-sim-btn" onclick="simulateScan(${b.id})">
+          📷 Simular escaneo → abrir bote
+        </button>
+      </div>`;
+    list.appendChild(card);
+    // Render QR
+    setTimeout(() => {
+      try {
+        new QRCode(document.getElementById('qr-canvas-'+b.id), {
+          text: url,
+          width: 180,
+          height: 180,
+          colorDark: '#0F172A',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch(e) { console.warn('QR error', e); }
+    }, 100);
+  });
+}
+
+function toggleQR(id) {
+  const body = document.getElementById('qr-body-'+id);
+  const chev = document.getElementById('qr-chevron-'+id);
+  const isOpen = body.classList.contains('open');
+  document.querySelectorAll('.qr-admin-body').forEach(el=>el.classList.remove('open'));
+  document.querySelectorAll('[id^="qr-chevron-"]').forEach(el=>{ el.textContent='›'; el.style.transform=''; });
+  if (!isOpen) {
+    body.classList.add('open');
+    chev.textContent = '›';
+    chev.style.transform = 'rotate(90deg)';
+    chev.style.transition = 'transform .2s';
+  }
+}
+
+function simulateScan(id) {
+  showView('home');
+  setTimeout(()=>openBin(id), 150);
+  showToast('📷 QR escaneado — abriendo ' + getBin(id).name);
+}
+
+/* ─────────────────── STATS ─────────────────── */
+function renderStats() {
+  const body = document.getElementById('stats-body');
+  const totalLogs = Object.values(logs).reduce((a,b)=>a+b.length,0);
+  const avgFill = Math.round(BINS.reduce((a,b)=>a+b.fill,0)/BINS.length);
+  const mostFull = [...BINS].sort((a,b)=>b.fill-a.fill)[0];
+  const mostActive = BINS.map(b=>({...b,count:logs[b.id].length})).sort((a,b)=>b.count-a.count)[0];
+
+  // waste type counts
+  const typeCounts = {};
+  WASTE_TYPES.forEach(w=>typeCounts[w.id]=0);
+  Object.values(logs).flat().forEach(e=>{ if(typeCounts[e.wtype]!==undefined) typeCounts[e.wtype]++; });
+
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+      <div class="info-cell"><div class="lbl">Total depósitos</div><div class="val" style="font-size:22px;">${totalLogs}</div></div>
+      <div class="info-cell"><div class="lbl">Llenado promedio</div><div class="val" style="font-size:22px;color:${fillColor(avgFill)}">${avgFill}%</div></div>
+      <div class="info-cell"><div class="lbl">Más lleno</div><div class="val">${mostFull.name}</div></div>
+      <div class="info-cell"><div class="lbl">Más activo</div><div class="val">${mostActive.name}</div></div>
+    </div>
+    <div class="fill-card" style="margin-bottom:12px;">
+      <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Llenado por bote</div>
+      ${BINS.map(b=>`
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+            <span style="color:var(--text2);">${b.name}</span>
+            <span style="font-weight:600;color:${fillColor(b.fill)};">${b.fill}%</span>
+          </div>
+          <div class="fill-track-big" style="height:10px;">
+            <div class="fill-bar-big" style="width:${b.fill}%;background:${fillColor(b.fill)};"></div>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="log-card" style="margin-bottom:12px;">
+      <h3>Tipo de residuo más depositado</h3>
+      ${WASTE_TYPES.map(w=>`
+        <div class="log-item">
+          <span class="li-type">${w.icon} ${w.label}</span>
+          <span style="font-size:13px;font-weight:600;">${typeCounts[w.id]} depósitos</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+/* ─────────────────── DEEP LINK (QR scan) ─────────────────── */
+function checkDeepLink() {
+  const params = new URLSearchParams(window.location.search);
+  const boteId = parseInt(params.get('bote'));
+  if (boteId && BINS.find(b=>b.id===boteId)) {
+    setTimeout(()=>{
+      showToast('📷 QR escaneado — abriendo ' + getBin(boteId).name);
+      openBin(boteId);
+    }, 400);
+  }
+}
+
+/* ─────────────────── CLOCK ─────────────────── */
+function updateClock() {
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+}
+setInterval(updateClock, 10000);
+updateClock();
+
+/* ─────────────────── INIT ─────────────────── */
+renderList();
+checkDeepLink();
+</script>
+</body>
+</html>
